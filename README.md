@@ -2,8 +2,8 @@
 
 CourseAtlas is a Python application designed to discover, organize, and categorize online course and IT/Computer Science project directories from unorganized website sources into a structured catalog containing course names, categories, and original source URLs.
 
-> **Current Status**: **Phase 2 — Website Directory Scanner** completed.  
-> **Strict Crawling Boundary**: CourseAtlas requests **only** the single URL explicitly supplied by the user. It **never** follows links into discovered folders, never recursively crawls, never inspects directory contents, and never downloads files. LLM integration and exports are deferred to subsequent phases.
+> **Current Status**: **Phase 3 — Folder Extraction & Course Candidate Identification** completed.  
+> **Strict Crawling Boundary**: CourseAtlas requests **only** the single URL explicitly supplied by the user. It **never** follows links into discovered folders, never recursively crawls, never inspects directory contents, and never downloads files. LLM categorization and exports are deferred to subsequent phases.
 
 ---
 
@@ -21,6 +21,11 @@ course-atlas/
 │       ├── core/
 │       │   ├── __init__.py
 │       │   └── logging.py
+│       ├── extractor/
+│       │   ├── __init__.py
+│       │   ├── heuristics.py
+│       │   ├── models.py
+│       │   └── pipeline.py
 │       └── scanner/
 │           ├── __init__.py
 │           ├── fetcher.py
@@ -28,6 +33,7 @@ course-atlas/
 │           └── parser.py
 ├── tests/
 │   ├── __init__.py
+│   ├── test_extractor.py
 │   ├── test_main.py
 │   ├── test_scanner.py
 │   └── test_settings.py
@@ -98,7 +104,7 @@ uv run course-atlas
 # or: uv run python main.py
 ```
 
-### 2. Scan a Website Directory
+### 2. Scan and Extract Course Folders
 ```bash
 uv run course-atlas --url "https://example.com/courses/"
 ```
@@ -108,29 +114,30 @@ uv run course-atlas --url "https://example.com/courses/"
 ```text
 Scanning: https://example.com/courses/
 ============================================================
-Requested URL    : https://example.com/courses/
-Directory Listing: Yes
-Total Entries    : 4
-  - Folders      : 2
-  - Files        : 1
-  - Unknown      : 1
+Requested URL               : https://example.com/courses/
+Directory Listing           : Yes
+Total Visible Entries       : 4
+  - Total Directories       : 2
+  - Total Files             : 1
+  - Total Unknown           : 1
+  - Possible Course Cands   : 1
+  - Organizational Folders  : 1
+  - Unclassified (Unknown)  : 0
+  - Duplicate URLs Removed  : 0
 
-Discovered Entries:
+Extracted Folder Records:
 ------------------------------------------------------------
-  1. [DIRECTORY] python-fundamentals/ (modified=2024-03-10 14:22)
-     Original Href: python-fundamentals/
-     Resolved URL : https://example.com/courses/python-fundamentals/
-  2. [DIRECTORY] machine-learning-101/ (modified=2024-03-11 09:15)
-     Original Href: machine-learning-101/
-     Resolved URL : https://example.com/courses/machine-learning-101/
-  3. [FILE     ] syllabus.pdf (size=1.2M, modified=2024-03-01 10:00)
-     Original Href: syllabus.pdf
-     Resolved URL : https://example.com/courses/syllabus.pdf
-  4. [UNKNOWN  ] notes (size=45K, modified=2024-03-02 11:00)
-     Original Href: notes
-     Resolved URL : https://example.com/courses/notes
+  1. [POSSIBLE_COURSE]   Python Complete Course/
+     Original Href: Python%20Complete%20Course/
+     Clickable URL: https://example.com/courses/Python%20Complete%20Course/
+     Modified     : 2024-03-10 14:22
+     Size         : -
+  2. [ORGANIZATIONAL]    Resources/
+     Original Href: Resources/
+     Clickable URL: https://example.com/courses/Resources/
+     Modified     : 2024-03-01 10:00
 ============================================================
-Scan completed successfully. No folders were entered or followed.
+Scan and folder extraction completed. No folders were entered or followed.
 ```
 
 ---
@@ -143,7 +150,10 @@ Execute the automated test suite with pytest:
 uv run pytest
 ```
 
-The test suite includes tests proving that **only** the user-supplied URL is requested, and discovered folders/links are **never** followed or crawled.
+The test suite tests:
+- Folder extraction, Unicode name handling, URL-encoded character decoding, and metadata preservation.
+- Conservative duplicate URL handling (only merging identical URLs, never distinct URLs with identical names).
+- Proof that extraction makes zero network calls and never follows discovered links.
 
 ---
 

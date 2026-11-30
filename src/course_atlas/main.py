@@ -5,6 +5,7 @@ import sys
 
 from course_atlas.config.settings import Settings, get_settings
 from course_atlas.core.logging import get_logger, setup_logging
+from course_atlas.extractor import extract_folders
 from course_atlas.scanner import FetchError, InvalidURLError, scan_directory
 
 
@@ -23,12 +24,12 @@ def parse_arguments(args: list[str] | None = None) -> argparse.Namespace:
 
 
 def run_scanner(url: str, settings: Settings) -> int:
-    """Scan the user-provided URL and display terminal summary."""
+    """Scan the user-provided URL, extract folder records, and display summary."""
     print(f"\nScanning: {url}")
     print("=" * 60)
 
     try:
-        result = scan_directory(
+        scan_result = scan_directory(
             url=url,
             timeout_seconds=settings.http_timeout_seconds,
             max_response_bytes=settings.max_response_bytes,
@@ -38,33 +39,38 @@ def run_scanner(url: str, settings: Settings) -> int:
         print(f"Error scanning URL: {err}", file=sys.stderr)
         return 1
 
-    print(f"Requested URL    : {result.url}")
-    print(f"Directory Listing: {'Yes' if result.is_directory_listing else 'No'}")
-    print(f"Total Entries    : {result.total_entries}")
-    print(f"  - Folders      : {result.total_directories}")
-    print(f"  - Files        : {result.total_files}")
-    print(f"  - Unknown      : {result.total_unknown}")
+    # Run Phase 3 extraction pipeline on the scan result
+    extraction = extract_folders(scan_result)
 
-    if result.message:
-        print(f"Notice           : {result.message}")
+    print(f"Requested URL               : {scan_result.url}")
+    print(f"Directory Listing           : {'Yes' if scan_result.is_directory_listing else 'No'}")
+    print(f"Total Visible Entries       : {extraction.total_visible_entries}")
+    print(f"  - Total Directories       : {extraction.total_directories}")
+    print(f"  - Total Files             : {extraction.total_files}")
+    print(f"  - Total Unknown           : {extraction.total_unknown_entries}")
+    print(f"  - Possible Course Cands   : {extraction.total_possible_courses}")
+    print(f"  - Organizational Folders  : {extraction.total_organizational}")
+    print(f"  - Unclassified (Unknown)  : {extraction.total_status_unknown}")
+    print(f"  - Duplicate URLs Removed  : {extraction.duplicates_removed}")
 
-    if result.entries:
-        print("\nDiscovered Entries:")
+    if scan_result.message:
+        print(f"Notice                      : {scan_result.message}")
+
+    if extraction.folders:
+        print("\nExtracted Folder Records:")
         print("-" * 60)
-        for i, entry in enumerate(result.entries, start=1):
-            meta_parts = []
-            if entry.size:
-                meta_parts.append(f"size={entry.size}")
-            if entry.modified_date:
-                meta_parts.append(f"modified={entry.modified_date}")
-            meta_str = f" ({', '.join(meta_parts)})" if meta_parts else ""
-
-            print(f"{i:3d}. [{entry.entry_type.value.upper():<9}] {entry.name}{meta_str}")
-            print(f"     Original Href: {entry.original_href}")
-            print(f"     Resolved URL : {entry.resolved_url}")
+        for i, folder in enumerate(extraction.folders, start=1):
+            status_label = f"[{folder.preliminary_status.value.upper()}]"
+            print(f"{i:3d}. {status_label:<19} {folder.original_name}")
+            print(f"     Original Href: {folder.original_href}")
+            print(f"     Clickable URL: {folder.source_url}")
+            if folder.modified_date:
+                print(f"     Modified     : {folder.modified_date}")
+            if folder.visible_size:
+                print(f"     Size         : {folder.visible_size}")
 
     print("=" * 60)
-    print("Scan completed successfully. No folders were entered or followed.")
+    print("Scan and folder extraction completed. No folders were entered or followed.")
     return 0
 
 
@@ -72,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     """Main application entry point.
 
     Initializes settings and logging. If a --url argument is provided,
-    runs the Phase 2 directory scanner. Otherwise displays Phase 1 startup confirmation.
+    runs directory scanner and folder extraction. Otherwise displays startup confirmation.
     """
     args = parse_arguments(argv)
     settings: Settings = get_settings()
@@ -90,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.url:
         return run_scanner(args.url, settings)
 
-    print("Startup completed successfully. Phase 1 & 2 foundations are operational.")
+    print("Startup completed successfully. Phase 1, 2 & 3 foundations are operational.")
     return 0
 
 

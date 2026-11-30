@@ -377,8 +377,8 @@ def test_cli_run_scanner(capsys: pytest.CaptureFixture[str], monkeypatch: pytest
 
     captured = capsys.readouterr()
     assert "Scanning: https://example.com/courses/" in captured.out
-    assert "Total Entries    : 4" in captured.out
-    assert "Folders      : 2" in captured.out
-    assert "Files        : 1" in captured.out
+    assert "Total Visible Entries       : 4" in captured.out
+    assert "Total Directories       : 2" in captured.out
+    assert "Total Files             : 1" in captured.out
     assert "python-fundamentals/" in captured.out
     assert "No folders were entered or followed." in captured.out
