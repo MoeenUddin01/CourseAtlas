@@ -2,8 +2,8 @@
 
 CourseAtlas is a Python application designed to discover, organize, and categorize online course and IT/Computer Science project directories from unorganized website sources into a structured catalog containing course names, categories, and original source URLs.
 
-> **Current Status**: **Phase 1 — Project Foundation** completed.  
-> **Notice**: Website scraping, recursive crawling, course detection, LLM classification, and data exports are **not** implemented in this phase. The application currently establishes the environment, configuration management, logging, taxonomy definition, and project entry points.
+> **Current Status**: **Phase 2 — Website Directory Scanner** completed.  
+> **Strict Crawling Boundary**: CourseAtlas requests **only** the single URL explicitly supplied by the user. It **never** follows links into discovered folders, never recursively crawls, never inspects directory contents, and never downloads files. LLM integration and exports are deferred to subsequent phases.
 
 ---
 
@@ -18,12 +18,18 @@ course-atlas/
 │       ├── config/
 │       │   ├── __init__.py
 │       │   └── settings.py
-│       └── core/
+│       ├── core/
+│       │   ├── __init__.py
+│       │   └── logging.py
+│       └── scanner/
 │           ├── __init__.py
-│           └── logging.py
+│           ├── fetcher.py
+│           ├── models.py
+│           └── parser.py
 ├── tests/
 │   ├── __init__.py
 │   ├── test_main.py
+│   ├── test_scanner.py
 │   └── test_settings.py
 ├── config/
 │   └── categories.yaml
@@ -38,8 +44,8 @@ course-atlas/
 
 ## Prerequisites
 
-- **Python**: `>=3.14` (installed on system)
-- **uv**: Modern, fast Python package and environment manager (`uv >= 0.11`)
+- **Python**: `>=3.14`
+- **uv**: Python package and environment manager (`uv >= 0.11`)
 
 ---
 
@@ -52,7 +58,7 @@ cd CourseAtlas
 uv sync
 ```
 
-This will automatically create a virtual environment in `.venv` and install all runtime and development dependencies according to `uv.lock`.
+This creates `.venv` and installs runtime (`pydantic-settings`, `PyYAML`, `httpx`, `beautifulsoup4`) and development dependencies (`pytest`, `ruff`).
 
 ---
 
@@ -77,33 +83,54 @@ All environment variables use the `COURSE_ATLAS_` prefix:
 | `COURSE_ATLAS_ENVIRONMENT` | `development` | Runtime environment (`development`, `testing`, `production`) |
 | `COURSE_ATLAS_LOG_LEVEL` | `INFO` | Console logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `COURSE_ATLAS_CATEGORIES_PATH`| `config/categories.yaml` | Path to the taxonomy YAML configuration |
-| `COURSE_ATLAS_LLM_API_KEY` | *(None)* | Optional placeholder for future LLM integration (never logged or hardcoded) |
-
-*Note: An API key is not required to run Phase 1.*
+| `COURSE_ATLAS_HTTP_TIMEOUT_SECONDS` | `15.0` | Timeout in seconds for HTTP requests |
+| `COURSE_ATLAS_MAX_RESPONSE_BYTES` | `10485760` | Maximum allowed HTTP response body size (default: 10 MB) |
+| `COURSE_ATLAS_USER_AGENT` | `CourseAtlas/0.1.0 ...` | User-Agent string sent in HTTP request headers |
+| `COURSE_ATLAS_LLM_API_KEY` | *(None)* | Optional placeholder for future LLM integration |
 
 ---
 
 ## Running the Application
 
-You can run CourseAtlas either via `uv run` with the installed entrypoint script or directly with python:
-
+### 1. View Application Startup Status
 ```bash
-# Using project CLI command
 uv run course-atlas
-
-# Or directly through main.py
-uv run python main.py
+# or: uv run python main.py
 ```
 
-### Expected Output
+### 2. Scan a Website Directory
+```bash
+uv run course-atlas --url "https://example.com/courses/"
+```
+
+#### Example Output
 
 ```text
-2026-11-30 20:29:52 | INFO     | course_atlas:main:17 - Initializing CourseAtlas v0.1.0...
-2026-11-30 20:29:52 | INFO     | course_atlas:main:18 - Environment: development
-2026-11-30 20:29:52 | INFO     | course_atlas:main:19 - Categories config path: config/categories.yaml
-=== CourseAtlas (v0.1.0) ===
-Environment: development
-Startup completed successfully. Phase 1 foundation is operational.
+Scanning: https://example.com/courses/
+============================================================
+Requested URL    : https://example.com/courses/
+Directory Listing: Yes
+Total Entries    : 4
+  - Folders      : 2
+  - Files        : 1
+  - Unknown      : 1
+
+Discovered Entries:
+------------------------------------------------------------
+  1. [DIRECTORY] python-fundamentals/ (modified=2024-03-10 14:22)
+     Original Href: python-fundamentals/
+     Resolved URL : https://example.com/courses/python-fundamentals/
+  2. [DIRECTORY] machine-learning-101/ (modified=2024-03-11 09:15)
+     Original Href: machine-learning-101/
+     Resolved URL : https://example.com/courses/machine-learning-101/
+  3. [FILE     ] syllabus.pdf (size=1.2M, modified=2024-03-01 10:00)
+     Original Href: syllabus.pdf
+     Resolved URL : https://example.com/courses/syllabus.pdf
+  4. [UNKNOWN  ] notes (size=45K, modified=2024-03-02 11:00)
+     Original Href: notes
+     Resolved URL : https://example.com/courses/notes
+============================================================
+Scan completed successfully. No folders were entered or followed.
 ```
 
 ---
@@ -116,16 +143,15 @@ Execute the automated test suite with pytest:
 uv run pytest
 ```
 
+The test suite includes tests proving that **only** the user-supplied URL is requested, and discovered folders/links are **never** followed or crawled.
+
 ---
 
 ## Code Quality & Linting
 
-Run Ruff to verify linting and code formatting:
+Verify linting and code formatting using Ruff:
 
 ```bash
-# Check code style and rules
 uv run ruff check .
-
-# Check formatting compliance
 uv run ruff format --check .
 ```

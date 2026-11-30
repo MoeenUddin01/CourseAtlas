@@ -13,7 +13,7 @@ def test_main_execution(capsys: pytest.CaptureFixture[str]):
 
     captured = capsys.readouterr()
     assert "=== CourseAtlas (v0.1.0) ===" in captured.out
-    assert "Startup completed successfully. Phase 1 foundation is operational." in captured.out
+    assert "Startup completed successfully." in captured.out
 
 
 def test_logging_initialization(capsys: pytest.CaptureFixture[str]):

@@ -37,6 +37,20 @@ class Settings(BaseSettings):
         description="Path to categories YAML definition file.",
     )
 
+    # Scanner settings
+    http_timeout_seconds: float = Field(
+        default=15.0,
+        description="Timeout in seconds for HTTP requests.",
+    )
+    max_response_bytes: int = Field(
+        default=10 * 1024 * 1024,  # 10 MB limit
+        description="Maximum allowed HTTP response body size in bytes.",
+    )
+    user_agent: str = Field(
+        default="CourseAtlas/0.1.0 (+https://github.com/moeen/CourseAtlas)",
+        description="User-Agent string header sent with HTTP requests.",
+    )
+
     # Optional future setting for LLM API key; never hardcoded, not required to start
     llm_api_key: SecretStr | None = Field(
         default=None,
