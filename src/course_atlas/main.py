@@ -2,10 +2,19 @@
 
 import argparse
 import sys
+from pathlib import Path
 
+from course_atlas.catalog import build_catalog
 from course_atlas.config.settings import Settings, get_settings
 from course_atlas.core.logging import get_logger, setup_logging
+from course_atlas.exports import export_catalog
 from course_atlas.extractor import extract_folders
+from course_atlas.intelligence import (
+    ClassificationSummary,
+    GeminiAPIError,
+    GeminiConfigurationError,
+    classify_folders,
+)
 from course_atlas.scanner import FetchError, InvalidURLError, scan_directory
 
 
@@ -13,18 +22,61 @@ def parse_arguments(args: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
         prog="course-atlas",
-        description="CourseAtlas - Discover and categorize course directory listings.",
+        description="CourseAtlas - Discover, categorize, and export course directory listings.",
     )
     parser.add_argument(
         "--url",
         type=str,
         help="Target website URL to scan (inspects only this single page; never enters folders).",
     )
+    parser.add_argument(
+        "--classify",
+        action="store_true",
+        help="Classify course candidate folders using Google Gemini API.",
+    )
+    parser.add_argument(
+        "--export",
+        action="store_true",
+        help="Export catalog results to Excel (.xlsx), CSV (.csv), and JSON (.json).",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Base directory for exported catalog folders (default from configuration).",
+    )
     return parser.parse_args(args)
 
 
-def run_scanner(url: str, settings: Settings) -> int:
-    """Scan the user-provided URL, extract folder records, and display summary."""
+def _print_export_summary(
+    output_dir: Path,
+    excel_path: Path,
+    csv_path: Path,
+    json_path: Path,
+    catalog_count: int,
+    review_count: int,
+    org_count: int,
+) -> None:
+    """Display generated export file paths and record counts."""
+    print("\nCatalog Export Summary:")
+    print("-" * 60)
+    print(f"  - Catalog Courses         : {catalog_count}")
+    print(f"  - Needs Review            : {review_count}")
+    print(f"  - Organizational Folders  : {org_count}")
+    print(f"  - Output Directory        : {output_dir}")
+    print(f"  - Excel (.xlsx)           : {excel_path}")
+    print(f"  - CSV (.csv)              : {csv_path}")
+    print(f"  - JSON (.json)            : {json_path}")
+
+
+def run_pipeline(
+    url: str,
+    classify: bool,
+    settings: Settings,
+    export: bool = False,
+    output_dir: Path | None = None,
+) -> int:
+    """Scan the user URL, extract folders, optionally classify with Gemini, and export."""
     print(f"\nScanning: {url}")
     print("=" * 60)
 
@@ -39,7 +91,7 @@ def run_scanner(url: str, settings: Settings) -> int:
         print(f"Error scanning URL: {err}", file=sys.stderr)
         return 1
 
-    # Run Phase 3 extraction pipeline on the scan result
+    # Phase 3 extraction pipeline
     extraction = extract_folders(scan_result)
 
     print(f"Requested URL               : {scan_result.url}")
@@ -56,29 +108,108 @@ def run_scanner(url: str, settings: Settings) -> int:
     if scan_result.message:
         print(f"Notice                      : {scan_result.message}")
 
-    if extraction.folders:
-        print("\nExtracted Folder Records:")
+    classification_summary: ClassificationSummary | None = None
+
+    if not classify:
+        if extraction.folders:
+            print("\nExtracted Folder Records:")
+            print("-" * 60)
+            for i, folder in enumerate(extraction.folders, start=1):
+                status_label = f"[{folder.preliminary_status.value.upper()}]"
+                print(f"{i:3d}. {status_label:<19} {folder.original_name}")
+                print(f"     Original Href: {folder.original_href}")
+                print(f"     Clickable URL: {folder.source_url}")
+                if folder.modified_date:
+                    print(f"     Modified     : {folder.modified_date}")
+                if folder.visible_size:
+                    print(f"     Size         : {folder.visible_size}")
+    else:
+        # Phase 4 Gemini classification
+        print("\nRunning Gemini Course Classification...")
         print("-" * 60)
-        for i, folder in enumerate(extraction.folders, start=1):
-            status_label = f"[{folder.preliminary_status.value.upper()}]"
-            print(f"{i:3d}. {status_label:<19} {folder.original_name}")
-            print(f"     Original Href: {folder.original_href}")
-            print(f"     Clickable URL: {folder.source_url}")
-            if folder.modified_date:
-                print(f"     Modified     : {folder.modified_date}")
-            if folder.visible_size:
-                print(f"     Size         : {folder.visible_size}")
+
+        try:
+            classification_summary = classify_folders(
+                extraction_summary=extraction,
+                settings=settings,
+            )
+        except (GeminiConfigurationError, GeminiAPIError) as err:
+            print(f"Classification error: {err}", file=sys.stderr)
+            return 1
+
+        print("\nClassification Summary:")
+        print(f"  - Total Folders Received  : {classification_summary.total_folders_received}")
+        print(
+            f"  - Course Candidates       : {classification_summary.classified_course_candidates}"
+        )
+        print(
+            f"  - Organizational Skipped  : {classification_summary.organizational_folders_skipped}"
+        )
+        print(f"  - Fallback / Unknown      : {classification_summary.unknown_classifications}")
+        print(f"  - Needs Review            : {classification_summary.records_requiring_review}")
+        print(f"  - API Failures            : {classification_summary.api_failures}")
+
+        print("\nClassified Course Catalog:")
+        print("-" * 60)
+        for i, rec in enumerate(classification_summary.records, start=1):
+            review_tag = " [NEEDS REVIEW]" if rec.needs_review else ""
+            print(f"{i:3d}. {rec.course_title}{review_tag}")
+            print(f"     Original Name    : {rec.original_name}")
+            print(f"     Category         : [{rec.main_category_id}] {rec.main_category_name}")
+            print(f"     Subcategory      : {rec.subcategory}")
+            if rec.tags:
+                print(f"     Tags             : {', '.join(rec.tags)}")
+            print(f"     Title Language   : {rec.title_language}")
+            print(f"     Teaching Language: {rec.teaching_language}")
+            print(f"     Confidence       : {rec.confidence:.2f}")
+            print(f"     Reasoning        : {rec.reasoning}")
+            print(f"     Clickable URL    : {rec.source_url}")
+            print()
+
+    if export:
+        # Phase 5 catalog generation and export (no crawling, no Gemini calls)
+        catalog = build_catalog(
+            classification_summary=classification_summary,
+            extraction_summary=extraction,
+            scan_result=scan_result,
+            low_confidence_threshold=settings.review_confidence_threshold,
+        )
+        try:
+            export_result = export_catalog(
+                catalog=catalog,
+                output_dir=output_dir,
+                settings=settings,
+            )
+        except ValueError as err:
+            print(f"Export error: {err}", file=sys.stderr)
+            return 1
+
+        _print_export_summary(
+            output_dir=export_result.output_directory,
+            excel_path=export_result.excel_path,
+            csv_path=export_result.csv_path,
+            json_path=export_result.json_path,
+            catalog_count=len(catalog.catalog_records),
+            review_count=len(catalog.review_records),
+            org_count=len(catalog.organizational_records),
+        )
 
     print("=" * 60)
-    print("Scan and folder extraction completed. No folders were entered or followed.")
+    if classify:
+        print("Classification completed successfully. Original URLs and names strictly preserved.")
+        print("No folders were entered, and URLs were never sent to Gemini.")
+    else:
+        print("Scan and folder extraction completed. No folders were entered or followed.")
+        print("Tip: Run with --classify to classify course folders with Google Gemini.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     """Main application entry point.
 
-    Initializes settings and logging. If a --url argument is provided,
-    runs directory scanner and folder extraction. Otherwise displays startup confirmation.
+    Initializes settings and logging.
+    If --url is provided, executes directory scanner, extraction, optional classification,
+    and optional catalog export. Otherwise displays startup confirmation.
     """
     args = parse_arguments(argv)
     settings: Settings = get_settings()
@@ -94,9 +225,19 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Environment: {settings.environment}")
 
     if args.url:
-        return run_scanner(args.url, settings)
+        return run_pipeline(
+            url=args.url,
+            classify=args.classify,
+            settings=settings,
+            export=args.export,
+            output_dir=args.output_dir,
+        )
 
-    print("Startup completed successfully. Phase 1, 2 & 3 foundations are operational.")
+    if args.export:
+        print("Error: --export requires --url to specify a directory URL.", file=sys.stderr)
+        return 1
+
+    print("Startup completed successfully. Phase 1-5 workflows are operational.")
     return 0
 
 

@@ -1,5 +1,6 @@
 categories:
-  - name: "Programming & Software Development"
+  - id: "01"
+    name: "Programming & Software Development"
     description: "Software engineering, application development, and programming languages."
     subcategories:
       - "Python Development"
@@ -8,7 +9,8 @@ categories:
       - "Systems & Low-level Programming"
       - "Software Architecture & Design Patterns"
 
-  - name: "Artificial Intelligence & Machine Learning"
+  - id: "02"
+    name: "Artificial Intelligence & Machine Learning"
     description: "AI concepts, machine learning algorithms, deep learning, and LLM development."
     subcategories:
       - "Machine Learning Fundamentals"
@@ -17,7 +19,8 @@ categories:
       - "Computer Vision"
       - "Large Language Models & Generative AI"
 
-  - name: "Data Science & Analytics"
+  - id: "03"
+    name: "Data Science & Analytics"
     description: "Data analysis, data engineering, statistical modeling, and data visualization."
     subcategories:
       - "Data Analysis & Exploration"
@@ -26,7 +29,8 @@ categories:
       - "Applied Statistics & Probability"
       - "Big Data Technologies"
 
-  - name: "Cybersecurity & Ethical Hacking"
+  - id: "04"
+    name: "Cybersecurity & Ethical Hacking"
     description: "Information security, network defense, penetration testing, and security auditing."
     subcategories:
       - "Network Security & Defense"
@@ -35,7 +39,8 @@ categories:
       - "Cryptography & PKI"
       - "Digital Forensics & Incident Response"
 
-  - name: "Networking & IT Infrastructure"
+  - id: "05"
+    name: "Networking & IT Infrastructure"
     description: "Computer networks, system administration, and enterprise hardware infrastructure."
     subcategories:
       - "Network Routing & Switching"
@@ -44,7 +49,8 @@ categories:
       - "Network Protocols & Architecture"
       - "Virtualization & Hypervisors"
 
-  - name: "Cloud Computing & DevOps"
+  - id: "06"
+    name: "Cloud Computing & DevOps"
     description: "Cloud platforms, containerization, CI/CD, and infrastructure automation."
     subcategories:
       - "AWS / Azure / GCP Cloud Services"
@@ -53,7 +59,8 @@ categories:
       - "Infrastructure as Code (Terraform, Ansible)"
       - "Site Reliability Engineering (SRE) & Observability"
 
-  - name: "Robotics & Embedded Systems"
+  - id: "07"
+    name: "Robotics & Embedded Systems"
     description: "Microcontrollers, robotics software, IoT, and hardware interfacing."
     subcategories:
       - "Microcontroller Programming (Arduino, ESP32, STM32)"
@@ -62,7 +69,8 @@ categories:
       - "Embedded Linux"
       - "Sensor Integration & Actuation"
 
-  - name: "Computer Science Fundamentals"
+  - id: "08"
+    name: "Computer Science Fundamentals"
     description: "Theoretical computer science, data structures, algorithms, and core principles."
     subcategories:
       - "Data Structures & Algorithms"
@@ -71,7 +79,8 @@ categories:
       - "Discrete Mathematics & Automata"
       - "Compiler Design & Computer Architecture"
 
-  - name: "Game Development & Graphics"
+  - id: "09"
+    name: "Game Development & Graphics"
     description: "Video game creation, game engines, 3D graphics, and shader programming."
     subcategories:
       - "Game Engines (Unreal, Unity, Godot)"
@@ -80,7 +89,8 @@ categories:
       - "Gameplay Programming & AI"
       - "Audio & Asset Pipelines"
 
-  - name: "Other Technology Topics"
+  - id: "10"
+    name: "Other Technology Topics"
     description: "Emerging disciplines, productivity tooling, technical management, and miscellaneous topics."
     subcategories:
       - "Developer Productivity & CLI Tools"

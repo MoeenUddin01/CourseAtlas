@@ -9,13 +9,16 @@ from course_atlas.config.settings import Settings, get_settings
 
 def test_default_settings():
     """Verify that default settings instantiate with expected defaults."""
-    settings = Settings()
+    settings = Settings(_env_file=None)
     assert settings.app_name == "CourseAtlas"
     assert settings.app_version == "0.1.0"
     assert settings.environment == "development"
     assert settings.log_level == "INFO"
     assert settings.categories_path == Path("config/categories.yaml")
+    assert settings.output_dir == Path("output")
+    assert settings.review_confidence_threshold == 0.7
     assert settings.llm_api_key is None
+    assert settings.gemini_api_key is None
 
 
 def test_settings_env_override(monkeypatch: pytest.MonkeyPatch):
